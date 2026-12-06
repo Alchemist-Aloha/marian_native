@@ -5,7 +5,7 @@ import 'package:marian_native/marian_native.dart';
 void main(List<String> args) {
   if (args.length < 2 || args.length > 3) {
     stderr.writeln(
-      'Usage: dart run example/translate.dart <model-dir> <text> [language-token]',
+      'Usage: dart run example/main.dart <model-dir> <text> [language-token]',
     );
     exitCode = 64;
     return;

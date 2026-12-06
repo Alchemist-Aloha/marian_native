@@ -36,7 +36,13 @@ external void _free(Pointer<Void> text);
 /// Synchronous, isolate-confined Marian text translation from a local model.
 /// Keep inference off the UI isolate and call [close] after the last request.
 class MarianTranslator {
-  /// Loads the model in [directory]; [threads] (1-8) bounds CPU inference.
+  /// Loads a local CTranslate2 Marian model and its SentencePiece tokenizers.
+  ///
+  /// [directory] must contain `model.bin`, `config.json`, the model vocabulary
+  /// files, `source.spm`, and `target.spm`. [threads] sets the number of
+  /// intra-op CPU threads and is clamped to 1–8.
+  ///
+  /// Throws [StateError] if the model cannot be loaded.
   MarianTranslator(String directory, {int threads = 2}) {
     final path = directory.toNativeUtf8();
     final error = calloc<Pointer<Char>>();
@@ -56,11 +62,18 @@ class MarianTranslator {
   /// Largest batch accepted by one native call.
   static const maxBatch = 64;
 
+  /// Translates [text], optionally prefixed with a model-specific language tag.
+  ///
+  /// Pass that tag as [languageToken] only if the model requires it.
   String translate(String text, {String languageToken = ''}) =>
       translateAll([text], languageToken: languageToken).single;
 
   /// Translates [texts] in batches of at most [maxBatch], preserving order.
-  /// Batching amortizes encoder/decoder work across phrases of one window.
+  ///
+  /// [languageToken] is an optional model-specific tag applied to every input.
+  /// Each input is limited to 16,384 UTF-8 bytes and 256 SentencePiece tokens
+  /// before the tag and end-of-sentence token are added. Throws [StateError]
+  /// if the translator is closed or translation fails.
   List<String> translateAll(List<String> texts, {String languageToken = ''}) {
     if (_handle == nullptr) throw StateError('Translator is closed');
     final results = <String>[];

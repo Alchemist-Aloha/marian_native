@@ -1,15 +1,55 @@
 # marian_native
 
-Offline Marian text translation for Dart. Dart build hooks compile pinned
-**CTranslate2 4.6.0** and **SentencePiece 0.2.1** into a bundled native library.
-The caller supplies a local model directory; there is no catalog, downloader,
-Flutter, Python, or network inference in the runtime.
+Offline Marian machine translation for Dart. Translate text on the CPU with
+local models, without Flutter, Python, or a network connection at runtime.
+Models are not included. The native build hook targets Android, iOS, Linux,
+macOS, and Windows; web is not supported.
+
+## Quick start
+
+From a project using Dart 3.11 or later:
+
+```sh
+dart pub add marian_native
+```
+
+Supply a directory containing a Marian model already converted to CTranslate2
+format and its matching SentencePiece tokenizers:
+
+- `model.bin` and `config.json`
+- `source.spm` and `target.spm`
+- `shared_vocabulary.json`, or both `source_vocabulary.json` and
+  `target_vocabulary.json` (legacy `.txt` vocabularies are also supported)
+
+An unconverted Marian checkpoint is not sufficient. Multilingual models may
+require a target tag such as `>>cmn_Hans<<`. Pass the model's tag as
+`languageToken`; the package does not infer it from a language code.
+
+```dart
+import 'package:marian_native/marian_native.dart';
+
+void main() {
+  final translator = MarianTranslator('/path/to/ct2-model');
+  try {
+    print(translator.translate('Hello, how are you?'));
+  } finally {
+    translator.close();
+  }
+}
+```
+
+For multiple phrases, use `translateAll` to preserve input order. Calls are
+synchronous; in apps, load, use, and close the translator on the same worker
+isolate, not the UI isolate.
 
 ## Build requirements
 
-CMake 3.22+, Git and a C++17 compiler are required on the build host. First builds
-fetch the pinned sources and submodules. Subsequent builds reuse the CMake cache
+Dart build hooks compile and bundle pinned **CTranslate2 4.6.0** and
+**SentencePiece 0.2.1**. Make CMake 3.22+, Git, and a C++17 toolchain available
+on the build host. The first build needs network access to fetch the pinned
+sources and submodules from GitHub. Subsequent builds reuse the CMake cache
 for the same source checkout.
+
 Android uses Flutter's configured NDK, static libc++, 16 KB ELF alignment and
 all three release ABIs. ARMv7 uses CT2 scalar elementwise kernels and Ruy's
 supported matrix kernels; performance on 32-bit devices is not guaranteed.
@@ -29,40 +69,27 @@ Windows builds use a short, unique temporary directory for CMake to keep Ruy's
 MSBuild tracking paths below Windows path limits. Only the finished DLL is
 kept in the Dart hook output. Other platforms keep CMake intermediates there.
 
-The hook targets native Linux, macOS, Windows, Android, and iOS. Web is not
-supported. Successful cross-compilation does not verify device inference.
+The repository CI exercises native inference on Linux, macOS, and Windows.
+Cross-compilation alone does not verify inference on Android or iOS devices.
 
-## Ownership
+## Run the example
 
-Create, translate and close a `MarianTranslator` on the same worker isolate.
-Requests on a handle must be serialized. `MarianTranslator(directory, threads:)`
-sets CTranslate2's intra-op threads; `translateAll` translates up to 64
-phrases per native batch, preserving order. `close()` releases native memory;
-no Dart finalizer races inference. Native exceptions never cross the C ABI.
-Returned text/error strings are freed by the same library that allocated them.
-Inference input/output token counts are bounded.
-
-The model directory contains `model.bin`, `config.json`,
-`source.spm`, `target.spm` and either a shared vocabulary or separate
-source/target vocabularies (`.json` or legacy `.txt`). The bridge appends the
-configured source EOS only when CTranslate2 does not already add it.
-Multilingual models may require a source-side target tag such as
-`>>cmn_Hans<<` or `>>cmn_Hant<<`. Supply it as `languageToken`; the package does
-not select a model or derive a tag from a language code.
-
-## Run without Flutter
+From this repository, run the [command-line example](example/main.dart) with a
+compatible local model directory:
 
 ```sh
 dart pub get
-dart run example/translate.dart /path/to/ct2-model 'Hello, how are you?' '>>cmn_Hans<<'
+dart run example/main.dart /path/to/ct2-model 'Hello, how are you?' '>>cmn_Hans<<'
 ```
 
-The third argument is optional. Run `dart test` to exercise model-load failure
-without downloading weights. Set `MARIAN_TEST_MODEL_DIRECTORY` to an English to
-Chinese model with the `>>cmn_Hans<<` tag to also test real inference, batch
-order, input rejection and reopening a model. The package workflow uses the
-`gaudi/opus-mt-en-zh-ctranslate2` snapshot at
-`dcd22168f08b99dd34c62bc2195e31dc2f04e90b` and checks its file hashes.
+The third argument is optional unless the model requires a language token.
+Run `dart test` to exercise model-load failure without downloading weights.
+Set `MARIAN_TEST_MODEL_DIRECTORY` to an English-to-Chinese model with the
+`>>cmn_Hans<<` tag to test real inference, batch order, input rejection, and
+reopening a model. CI uses a [pinned CTranslate2 model snapshot][test-model]
+and checks its file hashes.
+
+[test-model]: https://huggingface.co/gaudi/opus-mt-en-zh-ctranslate2/tree/dcd22168f08b99dd34c62bc2195e31dc2f04e90b
 
 ## Licenses
 
