@@ -1,0 +1,50 @@
+name: Marian native
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - name: Fetch the pinned test model
+        shell: bash
+        run: |
+          model="$PWD/.dart_tool/smoke-model"
+          mkdir -p "$model"
+          cd "$model"
+          base=https://huggingface.co/gaudi/opus-mt-en-zh-ctranslate2/resolve/dcd22168f08b99dd34c62bc2195e31dc2f04e90b
+          for file in model.bin config.json shared_vocabulary.json source.spm target.spm; do
+            curl --fail --silent --show-error --location --retry 3 "$base/$file" -o "$file"
+          done
+          if command -v sha256sum >/dev/null; then
+            check=(sha256sum -c)
+          else
+            check=(shasum -a 256 -c)
+          fi
+          "${check[@]}" <<'SHA256'
+          f24c2bb82368f7de0196882de1d8b644d2aa54ae2439c3142f263de8a64ea2a9  model.bin
+          ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46  config.json
+          37314a6abb25ed8f8497498aeeb31fcea98de892bf00ff7c2e8c966b26fe0b82  shared_vocabulary.json
+          5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8  source.spm
+          81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052  target.spm
+          SHA256
+      - name: Run native inference without Flutter
+        env:
+          MARIAN_TEST_MODEL_DIRECTORY: .dart_tool/smoke-model
+        run: dart test --reporter expanded
