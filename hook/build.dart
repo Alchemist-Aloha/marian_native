@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 
 Future<void> run(List<String> arguments) async {
@@ -22,8 +24,9 @@ void main(List<String> arguments) async {
     final flags = <String>[];
     if (os == OS.android) {
       var ndk = File.fromUri(input.config.code.cCompiler!.compiler).parent;
-      while (!File('${ndk.path}/build/cmake/android.toolchain.cmake')
-          .existsSync()) {
+      while (!File(
+        '${ndk.path}/build/cmake/android.toolchain.cmake',
+      ).existsSync()) {
         final parent = ndk.parent;
         if (parent.path == ndk.path) throw StateError('Android NDK not found');
         ndk = parent;
@@ -66,8 +69,15 @@ void main(List<String> arguments) async {
     final scratch = os == OS.windows
         ? await Directory.systemTemp.createTemp('mn-')
         : null;
+    // Dart can reuse the hook output when the package moves, but CMake
+    // caches an absolute source path. Never reuse it across checkouts.
+    final sourceKey = sha256
+        .convert(utf8.encode(source.uri.toString()))
+        .toString()
+        .substring(0, 16);
     final buildDir =
-        scratch ?? Directory.fromUri(input.outputDirectory.resolve('cmake/'));
+        scratch ??
+        Directory.fromUri(input.outputDirectory.resolve('cmake-$sourceKey/'));
     try {
       await run([
         '-S',

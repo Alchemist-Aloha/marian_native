@@ -8,7 +8,8 @@ Flutter, Python, or network inference in the runtime.
 ## Build requirements
 
 CMake 3.22+, Git and a C++17 compiler are required on the build host. First builds
-fetch the pinned sources/submodules; subsequent builds reuse the hook cache.
+fetch the pinned sources and submodules. Subsequent builds reuse the CMake cache
+for the same source checkout.
 Android uses Flutter's configured NDK, static libc++, 16 KB ELF alignment and
 all three release ABIs. ARMv7 uses CT2 scalar elementwise kernels and Ruy's
 supported matrix kernels; performance on 32-bit devices is not guaranteed.
