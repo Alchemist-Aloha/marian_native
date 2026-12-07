@@ -2,7 +2,7 @@ name: marian_native
 description: Offline Marian machine translation for Dart using local models, CTranslate2, and SentencePiece. No Flutter or Python required.
 repository: https://github.com/Alchemist-Aloha/marian_native
 issue_tracker: https://github.com/Alchemist-Aloha/marian_native/issues
-version: 0.1.1
+version: 1.0.0
 
 platforms:
   android:
